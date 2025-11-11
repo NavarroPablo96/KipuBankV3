@@ -1,206 +1,149 @@
-KipuBankV2
-
-Sistema bancario descentralizado con soporte multi-token e integración de oráculos Chainlink.
-
+🏦 KipuBankV3
+Sistema bancario descentralizado con conversión automática de tokens a USDC mediante Uniswap V2
 Autor: NavarroPablo96
-
 Solidity: 0.8.30
-
 Red: Sepolia Testnet
+Contrato: 0xa9664bd9bb14636d587cf11bf14e2277d2571c6d
+
+🔗 Enlaces
+
+Contrato Verificado: [0xa9664bd9bb14636d587cf11bf14e2277d2571c6d](https://sepolia.etherscan.io/address/0xA9664bD9bb14636D587Cf11bF14E2277d2571C6d)
+Repositorio GitHub: https://github.com/NavarroPablo96/KipuBankV3
+
+
+🚀 Instrucciones de Despliegue
+Parámetros necesarios:
+
+bankCap: Límite máximo del banco en USDC (usar 6 decimales)
+umbralUSD: Retiro máximo por transacción en USD (usar 6 decimales)
+owner: Dirección del propietario del contrato
+priceFeed: Dirección del oráculo Chainlink ETH/USD
+
+Mainnet: 0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419
+Sepolia: 0x694AA1769357215DE4FAC081bf1f309aDC325306
+
+
+En el link que deje arriba deploye el contrato con lo siguientes parámetros:
+Deploy
+_bankCap: 	10000000000
+_umbralUSD:	1000000000
+_owner:		0x031E970bdFC93D500c2F82fDF3C09bB5C77284AC
+_priceFeed:	0x694AA1769357215DE4FAC081bf1f309aDC325306
+
+Luego hizo click en transact y se confirmo la transacción en la billetera metamask.
+transaction hash	0xb7fc99e6f47a6c99f1f89126202ae14f82cd7c79b1dd2b6743037de5aadecbbd
+bloch hash		0x7c0564f45d1201e42ca5fb5b9615e64e6fb3b80d4ff653d19218997095a4a9d7
+
+📖 Descripción General
+KipuBankV3 es la evolución de KipuBankV2 que transforma el sistema en un banco multi-token inteligente. Los usuarios pueden depositar cualquier token con liquidez en Uniswap V2, y el contrato automáticamente:
+
+✅ Valida que el token tenga liquidez en Uniswap V2
+✅ Ejecuta el swap óptimo hacia USDC (directo o via WETH)
+✅ Acredita el USDC resultante en la cuenta del usuario
+✅ Verifica que no se exceda el límite máximo del banco
+
+✨ Mejoras Implementadas y Justificación
+1. Depósito de cualquier token soportado por Uniswap V2
+Antes (V2): Solo ETH o tokens en whitelist aprobados manualmente por el administrador.
+Ahora (V3): Cualquier token ERC20 con liquidez en Uniswap V2 es aceptado automáticamente.
+¿Por qué?
+Elimina la necesidad de intervención administrativa, democratiza el acceso y permite que miles de tokens sean utilizables sin fricción.
+
+2. Swap automático a USDC dentro del contrato
+Funcionamiento:
+Cada depósito de token (excepto USDC y ETH) se convierte automáticamente a USDC mediante Uniswap V2, usando la ruta más eficiente disponible:
+Ruta directa: Token → USDC
+Ruta indirecta: Token → WETH → USDC
+¿Por qué?
+Simplicidad contable: Un solo activo (USDC) facilita el cálculo del límite del banco
+Estabilidad: Reduce exposición a volatilidad de altcoins
+Transparencia: Auditorías y gestión de riesgo más predecibles
+
+3. Preservación de funcionalidad original de V2
+KipuBankV3 mantiene todas las características críticas de la versión anterior:
+✅ Control de ownership y administración
+✅ Mecanismo de pausado/reanudado para emergencias
+✅ Depósitos y retiros seguros con protección contra reentrancy
+✅ Verificación de umbrales de retiro
+✅ Integración con oráculos Chainlink para conversión ETH/USD
+Nuevas funcionalidades:
+Retiro con conversión inversa (USDC → Token deseado)
+Cálculo de límite disponible considerando múltiples activos
+
+
+4. Cumplimiento estricto del Bank Cap
+El contrato realiza dos niveles de verificación:
+Pre-depósito: Valida que el balance total (ETH + USDC) más el nuevo depósito no exceda el límite
+Post-swap: Verifica que el USDC recibido del swap no provoque exceder el límite
+¿Por qué es importante?
+Previene que swaps inesperadamente grandes (por manipulación de precio o bonuses de liquidez) comprometan la solvencia del protocolo.
+
+Gestión de Activos
+AssetTratamientoETHDepositado directamente, convertido a USD solo para verificar límitesUSDCAlmacenado directamente sin conversiónOtros ERC20Swapeados automáticamente a USDC vía Uniswap V2
+
+
+📊 Decisiones de Diseño y Trade-offs
+1. Todo se convierte a USDC
+Ventajas:
+    Contabilidad simplificada (un solo activo)
+    Menor exposición a volatilidad
+    Auditorías más sencillas
+
+Desventajas:
+    Usuarios no mantienen el token original depositado
+    Dependencia de la estabilidad de USDC
+    No es posible "holdear" tokens específicos
+Mitigación: Función de retiro con swap inverso permite recuperar el token deseado.
+
+2. Swaps automáticos integrados
+Ventajas:
+    Experiencia de usuario fluida (un solo paso)
+    Garantiza conversión inmediata
+    Operación atómica (swap + depósito)
+Desventajas:
+    Mayor consumo de gas (~150-250k gas vs ~50-65k)
+    Usuario asume el slippage del mercado (1% máximo)
+    Complejidad técnica incrementada
 
-Contrato: 0xabc9e64f772ba79720a8844173f30a7779539741
+3. Límite del banco post-swap
+Ventajas:
+    Imposible bypassear el límite mediante swaps manipulados
+    Seguridad económica garantizada
+Desventajas:
+    Algunos depósitos legítimos pueden revertir si el swap resulta en más USDC del esperado
+    Requiere que usuarios estimen el resultado antes de depositar
 
+4. Slippage fijo del 1%
+Decisión: Protección hardcodeada en lugar de ajustable por usuario.
+Ventajas:
+    Interfaz más simple
+    Protección básica contra MEV y manipulación
+Desventajas:
+    No ajustable según condiciones del mercado
+    Puede fallar en momentos de alta volatilidad
 
 
 
+🔒 Seguridad
+Medidas implementadas:
 
-Descripción
+✅ Protección contra reentrancy en todas las operaciones críticas
+✅ Patrón CEI (Checks-Effects-Interactions) en depósitos y retiros
+✅ Manejo seguro de tokens usando SafeERC20 de OpenZeppelin
+✅ Protección contra slippage del 1% en todos los swaps
+✅ Validación de oráculos (revierte si precio desactualizado > 1 hora)
+✅ Circuit breaker mediante función de pausado de emergencia
+✅ Aprobaciones seguras usando forceApprove para tokens no estándar
 
- 	KipuBankV2 es una evolución del contrato KipuBank original.
 
- 	Los usuarios pueden depositar y retirar ETH y tokens ERC20 en bóvedas personales, con límites de seguridad y control administrativo.
+Consideraciones:
+⚠️ Este contrato NO ha sido auditado profesionalmente. Se recomienda auditoría antes de uso en producción con fondos reales.
 
+🔧 Dependencias Principales
 
+OpenZeppelin Contracts: Estándares de seguridad (SafeERC20, Ownable, ReentrancyGuard)
+Chainlink: Oráculos de precios confiables para ETH/USD
+Uniswap V2: Protocolo DEX para swaps descentralizados
 
-
-
-
-
-Explicación mejoras realizadas:
-
-
-
-Control de Acceso
-
- 	Sistema de ownership con OpenZeppelin Ownable
-
- 	Funciones administrativas para pausar el contrato y gestionar tokens
-
- 	Patrón Circuit Breaker para emergencias
-
-
-
-Soporte Multi-Token
-
- 	Depósitos y retiros de ETH y tokens ERC20
-
- 	Whitelist de tokens permitidos gestionada por el owner
-
- 	Mapping anidado: usuario => token => saldo
-
- 	address(0) representa ETH nativo
-
-
-
-Integración Chainlink
-
- 	Límite global del banco expresado en USD (estable)
-
- 	Conversión automática ETH → USD usando Chainlink Price Feed
-
- 	Validación de datos del oráculo (heartbeat, precio válido)
-
-
-
-Conversión de Decimales
-
- 	Normalización de decimales: ETH (18) × Chainlink (8) → USD (6)
-
- 	Fórmula: (ethAmount \* chainlinkPrice) / DECIMAL\_FACTOR
-
- 	Contabilidad interna consistente en formato USDC
-
-
-
-Seguridad Mejorada
-
- 	ReentrancyGuard: Protección adicional contra ataques de reentrancy
-
- 	SafeERC20: Maneja tokens ERC20 con comportamientos no estándar
-
- 	Patrón CEI: Checks → Effects → Interactions en todas las funciones
-
- 	Receive/Fallback: Previene depósitos accidentales sin tracking
-
-
-
-Optimización de Gas
-
- 	Contadores en bloques unchecked (no hay riesgo de overflow)
-
- 	Errores personalizados en lugar de require con strings
-
- 	Variables constant e immutable donde corresponde
-
-
-
-
-
-
-
-Instrucciones de Despliegue:
-
- 	Para el despliegue se compilo el código en remix, se utilizó
-
- 	el compilador versión 0.8.30+commit.73712a01.
-
- 	Luego para el despliegue, se utilizó Sepolia Testnet - MetaMask.
-
- 	Se ingresaron los parámetros indicados abajo, se desployó el contrato
-
- 	y se confirmó la transsación desde la wallet de MetaMask en mi cuenta.
-
- 
-
-Parámetros del Constructor
-
-solidity\_bankCap: 5000000000              // 5,000 USD (6 decimales)
-
-\_umbral: 100000000000000000000    // 100 ETH (18 decimales)
-
-\_owner: 0x031E970bdFC93D500c2F82fDF3C09bB5C77284AC
-
-\_priceFeed: 0x694AA1769357215DE4FAC081bf1f309aDC325306  // Sepolia ETH/USD
-
-
-
-Sobre los parámetros:
-
-La dirección \_owner es la dirección de la wallet de la persona que desplega el contrato.
-
-La dirección \_priceFeed es la dirección de una chain link, para está dirección se busco en la siguiente página.
-
-https://docs.chain.link/data-feeds/price-feeds/addresses?page=1\&testnetPage=1
-
-Es esa página se busco la dirección de la chainlink que pasa ETH a USD
-
-ETH / USD		0x694AA1769357215DE4FAC081bf1f309aDC325306
-
-
-
- 	El contrató finalmente quedó deployado en la siguiente dirección:
-
- 	Dirección de contrato:	0xabc9e64f772ba79720a8844173f30a7779539741
-
-
-
- 	Ir a Etherscan → Verify and Publish
-
- 	Para la verifición y validación se utilizó etherscan:
-
- 	https://sepolia.etherscan.io/address/0xabc9e64f772ba79720a8844173f30a7779539741#code
-
- 	Fue necesario en Remix generar un archivo kipubankV2\_flattened.sol que agregó todos los
-
- 	import al código en un solo archivo.
-
-
-
-
-
-
-
-
-
-
-
-Decisiones de Diseño:
-
-
-
-Variables Inmutables
-
- 	Decisión: i\_bankCap e i\_umbral permanecen inmutables.
-
- 	Justificación: Prioriza seguridad sobre flexibilidad. Los usuarios confían en que los límites no cambiarán arbitrariamente. Para ajustarlos, es necesario redesplegar.
-
-
-
-Límite en USD vs ETH
-
- 	Decisión: Límite global expresado en USD.
-
- 	Justificación: Protege el banco de la volatilidad del ETH. Un cap de 5,000 USD siempre es 5,000 USD, independientemente del precio de ETH.
-
- 	Trade-off: Dependencia de Chainlink y mayor costo de gas (~5,000 gas adicional por depósito ETH).
-
-
-
-Whitelist de Tokens
-
- 	Decisión: Solo tokens aprobados por el owner.
-
- 	Justificación: Previene tokens maliciosos o con vulnerabilidades conocidas.
-
- 	Trade-off: Centralización en el owner para decidir qué tokens aceptar.
-
-
-
-ReentrancyGuard + CEI
-
- 	Decisión: Usar ambos mecanismos.
-
- 	Justificación: Defense in depth. CEI bien implementado debería ser suficiente, pero ReentrancyGuard añade una capa extra de seguridad.
-
- 	Trade-off: ~2,400 gas adicional por transacción.
-
+📄 Licencia
+MIT License
